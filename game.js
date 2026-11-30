@@ -41,14 +41,12 @@ const T = {
             sky: "Sky",
             mint: "Mint",
             gold: "Sunset"
-        },
-        credit: "Cute Dice by Dani Maccari \u00b7 Music: coming soon"
+        }
     },
     es: {
         money: "monedas",
         roll: "\u00a1Tirar!",
         rolling: "Rodando\u2026",
-        hint: "Haz clic en la mesa o en el bot\u00f3n para tirar \u00b7 Esc para pausar",
         tabs: ["Mejoras", "Dados", "Aspectos"],
         pause: "Pausa",
         paused: "En pausa",
@@ -82,8 +80,7 @@ const T = {
             sky: "Cielo",
             mint: "Menta",
             gold: "Atardecer"
-        },
-        credit: "Cute Dice de Dani Maccari \u00b7 M\u00fasica: pr\u00f3ximamente"
+        }
     }
 };
 
@@ -142,7 +139,21 @@ let rolling = false;
 let tab = 0;
 let accumulatedAutoRoll = 0;
 let audioContext = null;
+const music = new Audio("Let%C2%B4s%20roll.mp3");
+music.loop = true;
+music.volume = 0.35;
 let faces = {};
+
+function syncMusic() {
+    if (!state.snd) {
+        music.pause();
+        return;
+    }
+
+    music.play().catch(() => {
+        // Los navegadores pueden requerir una interacción antes de reproducir audio.
+    });
+}
 
 // ===== Helpers de DOM =====
 
@@ -520,8 +531,6 @@ function renderTexts() {
     getElement("snd").textContent = `${text.sound}: ${state.snd ? text.on : text.off}`;
     getElement("reset").textContent = text.reset;
     getElement("plang").textContent = "ES / EN";
-    getElement("credit").textContent = text.credit;
-    getElement("foot").textContent = text.credit;
 
     const tabs = getElement("tabs");
     tabs.innerHTML = "";
@@ -564,6 +573,7 @@ getElement("resume").onclick = () => setPaused(false);
 getElement("snd").onclick = () => {
     state.snd = state.snd ? 0 : 1;
     renderTexts();
+    syncMusic();
     saveProgress();
 };
 
@@ -618,3 +628,11 @@ setInterval(saveProgress, 5000);
 
 buildDice();
 renderTexts();
+syncMusic();
+
+const startMusicAfterInteraction = () => {
+    syncMusic();
+};
+
+document.addEventListener("pointerdown", startMusicAfterInteraction, { once: true });
+document.addEventListener("keydown", startMusicAfterInteraction, { once: true });
