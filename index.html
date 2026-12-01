@@ -18,8 +18,8 @@
         </header>
 
         <div class="stats">
-            <div><span id="money">0</span> <span id="ml"></span></div>
-            <div class="stage"><div id="stage"></div><div class="bar"><i id="prog"></i></div></div>
+            <div><span id="money" class="currency-amount">0<img class="coin-icon" src="moneda.png" alt="" aria-hidden="true"></span></div>
+            <div class="stage"><div id="stage"></div><div class="bar"><i id="prog"></i></div><button class="btn rebirth-btn" id="rebirth" hidden></button></div>
         </div>
 
         <main>
@@ -41,6 +41,14 @@
             <button class="btn" id="resume"></button>
             <button class="btn" id="plang"></button>
             <button class="btn" id="snd"></button>
+            <div class="volume-control">
+                <label id="effects-volume-label" for="effects-volume"></label>
+                <div class="volume-row"><input id="effects-volume" type="range" min="0" max="100" step="1"><output id="effects-volume-value"></output></div>
+            </div>
+            <div class="volume-control">
+                <label id="music-volume-label" for="music-volume"></label>
+                <div class="volume-row"><input id="music-volume" type="range" min="0" max="100" step="1"><output id="music-volume-value"></output></div>
+            </div>
             <button class="btn" id="reset"></button>
 
         </div></div>
