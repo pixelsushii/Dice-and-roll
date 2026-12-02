@@ -20,9 +20,10 @@ const T = {
         reset: "Erase progress",
         ask: "Erase all progress?",
         rebirth: "Rebirth",
-        rebirthAsk: "Rebirth now? Your coins, upgrades and dice will reset, but your skins, settings and roll count will be kept.",
+        rebirthAsk: "Do you want to be reborn? All your progress will reset, adding a permanent multiplier.",
         rebirthBonus: "Each rebirth permanently increases payouts by 10%.",
         earningsMultiplier: "Earnings multiplier",
+        rebirthsCount: "Rebirths",
         buy: "Buy",
         lvl: "Lv",
         max: "Max",
@@ -32,9 +33,9 @@ const T = {
         next: "Next stage",
         top: "Top of the industry",
         stages: ["Garage workshop", "Small workshop", "Dice factory", "Industrial plant", "Dice corporation", "Dice empire"],
-        mult: ["Better payouts", "+25% to every reward per level"],
-        luck: ["Lucky hands", "Per level: +8% chance to keep the best of two faces, +2% upgrade chance per die and +2.5% chance to double coins"],
-        auto: ["Auto-roller", "Rolls by itself, +0.25 rolls per second per level"],
+        mult: ["Better payouts", "+25% coins per level"],
+        luck: ["Lucky hands", "Best face +8%; upgrades +2%/die; double coins +2.5% (base 1%)"],
+        auto: ["Auto-roller", "+0.25 rolls/s per level"],
         d: {
             classic: ["Classic die", "Faces 1 to 6"],
             num: ["Numbered die", "Pays 2, 4, 6, 8, 10 or 12"],
@@ -64,9 +65,10 @@ const T = {
         reset: "Borrar progreso",
         ask: "\u00bfBorrar todo el progreso?",
         rebirth: "Renacer",
-        rebirthAsk: "\u00bfQuieres renacer? Se reiniciar\u00e1n el dinero, las mejoras y los dados, pero conservar\u00e1s los aspectos, ajustes y tiradas.",
+        rebirthAsk: "\u00bfQuieres renacer? Se reiniciar\u00e1 todo tu progreso a\u00f1adiendo un multiplicador permanente.",
         rebirthBonus: "Cada renacimiento aumenta permanentemente las ganancias un 10%.",
         earningsMultiplier: "Multiplicador de ganancias",
+        rebirthsCount: "Renacimientos",
         buy: "Comprar",
         lvl: "Nv",
         max: "M\u00e1x",
@@ -76,9 +78,9 @@ const T = {
         next: "Siguiente etapa",
         top: "Cima de la industria",
         stages: ["Taller en el garaje", "Taller peque\u00f1o", "F\u00e1brica de dados", "Planta industrial", "Corporaci\u00f3n de dados", "Imperio de dados"],
-        mult: ["Más dinero", "+25% a cada recompensa por nivel"],
-        luck: ["Más suerte", "Por nivel: +8% de quedarte con la mejor de dos caras, +2% de subir una mejora por dado y +2,5% de duplicar monedas"],
-        auto: ["Giro automático", "Tira solo, +0,25 tiradas por segundo por nivel"],
+        mult: ["Más dinero", "+25% monedas por nivel"],
+        luck: ["Más suerte", "+8% mejor cara; +2% mejora/dado; +2,5% monedas dobles (base 1%)"],
+        auto: ["Giro automático", "+0,25 tiradas/s por nivel"],
         d: {
             classic: ["Dado cl\u00e1sico", "Caras del 1 al 6"],
             num: ["Dado numerado", "Paga 2, 4, 6, 8, 10 o 12"],
@@ -107,7 +109,7 @@ const DICE = {
 const UPGRADES = {
     mult: { base: 15, growth: 1.6, max: 999 },
     luck: { base: 40, growth: 1.9, max: 10 },
-    auto: { base: 100, growth: 2.2, max: 12 }
+    auto: { base: 100, growth: 2.5, max: 12 }
 };
 
 const SKINS = {
@@ -123,7 +125,7 @@ const REBIRTH_BASE_THRESHOLD = 10000;
 const BONUS_UPGRADE_CHANCE = 0.01;
 const SYMBOL_UPGRADE_CHANCE = 1 / 3;
 const BONUS_UPGRADE_CHANCE_PER_LUCK = 0.02;
-const LUCKY_ROLL_CHANCE = 0.25;
+const LUCKY_ROLL_CHANCE = 0.01;
 const LUCKY_ROLL_CHANCE_PER_LUCK = 0.025;
 
 // ===== Inventario =====
@@ -164,6 +166,8 @@ state.musicVolume = normalizeVolume(state.musicVolume, 0.35);
 
 let paused = false;
 let rolling = false;
+let rollAnimation = null;
+let rollTimeout = null;
 let tab = 0;
 let accumulatedAutoRoll = 0;
 const music = new Audio("Let%C2%B4s%20roll.mp3");
@@ -391,7 +395,7 @@ function rollDice() {
     diceElements.forEach((die) => die.classList.add("rolling"));
 
     let frame = 0;
-    const animation = setInterval(() => {
+    rollAnimation = setInterval(() => {
         diceElements.forEach((die) => {
             setSprite(die, state.skin, undefined, 96, 5, frame % 6);
         });
@@ -401,8 +405,10 @@ function rollDice() {
     getElement("roll").disabled = true;
     getElement("roll").textContent = translate().rolling;
 
-    setTimeout(() => {
-        clearInterval(animation);
+    rollTimeout = setTimeout(() => {
+        clearInterval(rollAnimation);
+        rollAnimation = null;
+        rollTimeout = null;
 
         const luck = state.up.luck * 0.08;
         const luckyRollChance = Math.min(1, LUCKY_ROLL_CHANCE + state.up.luck * LUCKY_ROLL_CHANCE_PER_LUCK);
@@ -482,6 +488,20 @@ function rollDice() {
         refreshUI();
         saveProgress();
     }, 560);
+}
+
+function cancelRoll() {
+    if (!rolling) {
+        return;
+    }
+
+    clearInterval(rollAnimation);
+    clearTimeout(rollTimeout);
+    rollAnimation = null;
+    rollTimeout = null;
+    rolling = false;
+    getElement("roll").disabled = false;
+    getElement("roll").textContent = translate().roll;
 }
 
 // ===== Tienda =====
@@ -674,6 +694,9 @@ function refreshUI() {
     getElement("prog").style.width = `${progress}%`;
 
     setMultiplierAmount(getElement("earnings-multiplier"), getPayoutMultiplier(), `${text.earningsMultiplier}: `);
+    const rebirthCount = getElement("rebirth-count");
+    rebirthCount.hidden = state.rebirths === 0;
+    rebirthCount.textContent = `${text.rebirthsCount}: ${state.rebirths}`;
     refreshShopButtons();
 }
 
@@ -758,7 +781,7 @@ function setPaused(value) {
 }
 
 function performRebirth() {
-    if (rolling || state.total < getRebirthThreshold()) {
+    if (state.total < getRebirthThreshold()) {
         return;
     }
 
@@ -766,11 +789,15 @@ function performRebirth() {
         return;
     }
 
+    cancelRoll();
     state.rebirths += 1;
     state.money = 0;
     state.total = 0;
     state.up = { mult: 0, luck: 0, auto: 0 };
     state.dice = { classic: 1 };
+    state.skin = "white";
+    state.skins = { white: 1 };
+    accumulatedAutoRoll = 0;
     faces = {};
 
     buildDice();

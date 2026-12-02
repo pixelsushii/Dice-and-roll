@@ -212,6 +212,13 @@ main {
     text-shadow: 2px 2px 0 var(--line);
 }
 
+.rebirth-count {
+    margin-top: 4px;
+    color: var(--mute);
+    font-size: 14px;
+    text-align: center;
+}
+
 .dice {
     min-height: 100px;
     display: flex;
