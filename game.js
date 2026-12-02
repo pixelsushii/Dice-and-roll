@@ -109,7 +109,7 @@ const DICE = {
 const UPGRADES = {
     mult: { base: 15, growth: 1.6, max: 999 },
     luck: { base: 40, growth: 1.9, max: 10 },
-    auto: { base: 100, growth: 2.5, max: 12 }
+    auto: { base: 100, growth: 2.5, max: 20 }
 };
 
 const SKINS = {
