@@ -35,7 +35,7 @@ const T = {
         stages: ["Garage workshop", "Small workshop", "Dice factory", "Industrial plant", "Dice corporation", "Dice empire"],
         mult: ["Better payouts", "+25% coins per level"],
         luck: ["Lucky hands", "Best face +8%; upgrades +2%/die; double coins +2.5% (base 1%)"],
-        auto: ["Auto-roller", "+0.25 rolls/s per level"],
+        auto: ["Auto-roller", "+0.05 rolls/s per level"],
         d: {
             classic: ["Classic die", "Faces 1 to 6"],
             num: ["Numbered die", "Pays 2, 4, 6, 8, 10 or 12"],
@@ -80,7 +80,7 @@ const T = {
         stages: ["Taller en el garaje", "Taller peque\u00f1o", "F\u00e1brica de dados", "Planta industrial", "Corporaci\u00f3n de dados", "Imperio de dados"],
         mult: ["Más dinero", "+25% monedas por nivel"],
         luck: ["Más suerte", "+8% mejor cara; +2% mejora/dado; +2,5% monedas dobles (base 1%)"],
-        auto: ["Giro automático", "+0,25 tiradas/s por nivel"],
+        auto: ["Giro automático", "+0,05 tiradas/s por nivel"],
         d: {
             classic: ["Dado cl\u00e1sico", "Caras del 1 al 6"],
             num: ["Dado numerado", "Paga 2, 4, 6, 8, 10 o 12"],
@@ -122,6 +122,7 @@ const SKINS = {
 
 const STAGES = [0, 500, 5e3, 5e4, 5e5, 5e6];
 const REBIRTH_BASE_THRESHOLD = 10000;
+const AUTO_ROLLS_PER_LEVEL = 0.05;
 const BONUS_UPGRADE_CHANCE = 0.01;
 const SYMBOL_UPGRADE_CHANCE = 1 / 3;
 const BONUS_UPGRADE_CHANCE_PER_LUCK = 0.02;
@@ -518,7 +519,7 @@ function getShopItems() {
             key: `u${key}`,
             icon: ["white", 0, key === "auto" ? 5 : 2, key === "mult" ? 5 : key === "luck" ? 4 : 1],
             name: translate()[key][0],
-            description: translate()[key][1] + (key === "auto" ? ` (${state.up.auto * 0.25}/s)` : ""),
+            description: translate()[key][1] + (key === "auto" ? ` (${formatMultiplier(state.up.auto * AUTO_ROLLS_PER_LEVEL)}/s)` : ""),
             level: state.up[key],
             price: upgradeCost(key),
             max: state.up[key] >= UPGRADES[key].max,
@@ -877,7 +878,7 @@ setInterval(() => {
         return;
     }
 
-    accumulatedAutoRoll += elapsedSeconds * state.up.auto * 0.25;
+    accumulatedAutoRoll += elapsedSeconds * state.up.auto * AUTO_ROLLS_PER_LEVEL;
 
     if (accumulatedAutoRoll >= 1 && !rolling) {
         accumulatedAutoRoll = 0;
