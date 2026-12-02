@@ -171,14 +171,19 @@ let rollAnimation = null;
 let rollTimeout = null;
 let tab = 0;
 let accumulatedAutoRoll = 0;
+
 const music = new Audio("Let%C2%B4s%20roll.mp3");
+
 music.loop = true;
+
 const upgradeSound = new Audio("recompensa.mp3");
 const diceSound = new Audio("dado.mp3");
 const rewardSound = new Audio("mejora.mp3");
+
 upgradeSound.volume = 0.9;
 diceSound.volume = 0.6;
 rewardSound.volume = 0.6;
+
 let effectsAudioContext = null;
 let faces = {};
 
@@ -659,6 +664,7 @@ function purchaseItem(item) {
 
 function refreshUI() {
     setCurrencyAmount(getElement("money"), state.money);
+
     const rebirthButton = getElement("rebirth");
     const text = translate();
     const locale = state.lang === "es" ? "es-ES" : "en-US";
@@ -667,17 +673,23 @@ function refreshUI() {
         minimumFractionDigits: 1,
         maximumFractionDigits: 1
     });
+
     rebirthButton.hidden = state.total < rebirthThreshold;
     rebirthButton.replaceChildren(document.createTextNode(`${text.rebirth} (`));
+
     const rebirthCost = document.createElement("span");
+
     setCurrencyAmount(rebirthCost, rebirthThreshold);
+
     rebirthButton.append(rebirthCost, document.createTextNode(` \u00b7 x${nextMultiplier})`));
     rebirthButton.title = text.rebirthBonus;
 
     const stageIndex = getStageIndex();
     const nextStage = STAGES[stageIndex + 1];
     const stageElement = getElement("stage");
+
     stageElement.replaceChildren(document.createTextNode(`${text.stages[stageIndex]} \u00b7 `));
+    
     if (nextStage) {
         stageElement.append(document.createTextNode(`${text.next}: `));
         const currentTotal = document.createElement("span");
@@ -685,7 +697,8 @@ function refreshUI() {
         const nextTotal = document.createElement("span");
         setCurrencyAmount(nextTotal, nextStage);
         stageElement.append(currentTotal, document.createTextNode(" / "), nextTotal);
-    } else {
+    }
+    else {
         stageElement.append(document.createTextNode(text.top));
     }
 
@@ -751,6 +764,7 @@ function renderTexts() {
 
     const effectsVolume = Math.round(state.effectsVolume * 100);
     const musicVolume = Math.round(state.musicVolume * 100);
+
     getElement("effects-volume").value = String(effectsVolume);
     getElement("effects-volume-value").textContent = `${effectsVolume}%`;
     getElement("music-volume").value = String(musicVolume);
@@ -785,7 +799,6 @@ function performRebirth() {
     if (state.total < getRebirthThreshold()) {
         return;
     }
-
     if (!confirm(translate().rebirthAsk)) {
         return;
     }
