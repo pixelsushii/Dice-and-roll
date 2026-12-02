@@ -22,6 +22,7 @@ const T = {
         rebirth: "Rebirth",
         rebirthAsk: "Rebirth now? Your coins, upgrades and dice will reset, but your skins, settings and roll count will be kept.",
         rebirthBonus: "Each rebirth permanently increases payouts by 10%.",
+        earningsMultiplier: "Earnings multiplier",
         buy: "Buy",
         lvl: "Lv",
         max: "Max",
@@ -32,19 +33,19 @@ const T = {
         top: "Top of the industry",
         stages: ["Garage workshop", "Small workshop", "Dice factory", "Industrial plant", "Dice corporation", "Dice empire"],
         mult: ["Better payouts", "+25% to every reward per level"],
-        luck: ["Lucky hands", "+8% chance per level to roll twice and keep the best"],
+        luck: ["Lucky hands", "Per level: +8% chance to keep the best of two faces, +2% upgrade chance per die and +2.5% chance to double coins"],
         auto: ["Auto-roller", "Rolls by itself, +0.25 rolls per second per level"],
         d: {
             classic: ["Classic die", "Faces 1 to 6"],
             num: ["Numbered die", "Pays 2, 4, 6, 8, 10 or 12"],
-            sym: ["Symbol die", "Pays 0 to 40; ? is a surprise"],
+            sym: ["Symbol die", "Pays 0 to 40; ? has a 1-in-3 chance to grant an upgrade level"],
             royal: ["Royal die", "Pays 20 to 150"]
         },
         s: {
             white: "Snow",
             pink: "Candy",
             sky: "Sky",
-            mint: "Mint",
+            green: "Mint",
             violet: "Sunset"
         }
     },
@@ -65,6 +66,7 @@ const T = {
         rebirth: "Renacer",
         rebirthAsk: "\u00bfQuieres renacer? Se reiniciar\u00e1n el dinero, las mejoras y los dados, pero conservar\u00e1s los aspectos, ajustes y tiradas.",
         rebirthBonus: "Cada renacimiento aumenta permanentemente las ganancias un 10%.",
+        earningsMultiplier: "Multiplicador de ganancias",
         buy: "Comprar",
         lvl: "Nv",
         max: "M\u00e1x",
@@ -75,12 +77,12 @@ const T = {
         top: "Cima de la industria",
         stages: ["Taller en el garaje", "Taller peque\u00f1o", "F\u00e1brica de dados", "Planta industrial", "Corporaci\u00f3n de dados", "Imperio de dados"],
         mult: ["Más dinero", "+25% a cada recompensa por nivel"],
-        luck: ["Más suerte", "+8% por nivel de tirar dos veces y quedarte con la mejor"],
+        luck: ["Más suerte", "Por nivel: +8% de quedarte con la mejor de dos caras, +2% de subir una mejora por dado y +2,5% de duplicar monedas"],
         auto: ["Giro automático", "Tira solo, +0,25 tiradas por segundo por nivel"],
         d: {
             classic: ["Dado cl\u00e1sico", "Caras del 1 al 6"],
             num: ["Dado numerado", "Paga 2, 4, 6, 8, 10 o 12"],
-            sym: ["Dado de s\u00edmbolos", "Paga de 0 a 40; ? es una sorpresa"],
+            sym: ["Dado de s\u00edmbolos", "Paga de 0 a 40; ? tiene 1/3 de probabilidad de subir una mejora"],
             royal: ["Dado real", "Paga de 20 a 150"]
         },
         s: {
@@ -109,16 +111,20 @@ const UPGRADES = {
 };
 
 const SKINS = {
-    white: { img: "white", filter: "", cost: 0 },
-    pink: { img: "pink", filter: "", cost: 250 },
-    sky: { img: "pink", filter: "hue-rotate(200deg)", cost: 1500 },
-    green: { img: "pink", filter: "hue-rotate(110deg)", cost: 6000 },
-    violet: { img: "pink", filter: "hue-rotate(320deg) saturate(1.6)", cost: 25000 }
+    white: { img: "white", filter: "", cost: 0, multiplier: 1 },
+    pink: { img: "pink", filter: "", cost: 250, multiplier: 1.2 },
+    sky: { img: "pink", filter: "hue-rotate(200deg)", cost: 1500, multiplier: 1.5 },
+    green: { img: "pink", filter: "hue-rotate(110deg)", cost: 6000, multiplier: 2 },
+    violet: { img: "pink", filter: "hue-rotate(320deg) saturate(1.6)", cost: 25000, multiplier: 2.5 }
 };
 
 const STAGES = [0, 500, 5e3, 5e4, 5e5, 5e6];
 const REBIRTH_BASE_THRESHOLD = 10000;
 const BONUS_UPGRADE_CHANCE = 0.01;
+const SYMBOL_UPGRADE_CHANCE = 1 / 3;
+const BONUS_UPGRADE_CHANCE_PER_LUCK = 0.02;
+const LUCKY_ROLL_CHANCE = 0.25;
+const LUCKY_ROLL_CHANCE_PER_LUCK = 0.025;
 
 // ===== Inventario =====
 
@@ -232,6 +238,39 @@ function getRebirthThreshold() {
     return REBIRTH_BASE_THRESHOLD * (state.rebirths + 1);
 }
 
+function getStageIndex() {
+    let stageIndex = 0;
+    STAGES.forEach((threshold, index) => {
+        if (state.total >= threshold) {
+            stageIndex = index;
+        }
+    });
+    return stageIndex;
+}
+
+function getStageMultiplier() {
+    return 1 + getStageIndex() * 0.1;
+}
+
+function getStagePrice(basePrice) {
+    const price = basePrice * getStageMultiplier();
+    return Number.isFinite(price)
+        ? Math.ceil(price - Number.EPSILON * Math.abs(price))
+        : Math.ceil(price);
+}
+
+function getPayoutMultiplier() {
+    return (1 + 0.25 * state.up.mult)
+        * (1 + 0.1 * state.rebirths)
+        * getStageMultiplier()
+        * SKINS[state.skin].multiplier;
+}
+
+function formatMultiplier(value) {
+    const locale = state.lang === "es" ? "es-ES" : "en-US";
+    return value.toLocaleString(locale, { maximumFractionDigits: 2 });
+}
+
 function formatNumber(value) {
     let number = Math.floor(value);
     if (Number.isNaN(number)) {
@@ -278,6 +317,17 @@ function setCurrencyAmount(element, value, prefix = "") {
 
     element.classList.add("currency-amount");
     element.replaceChildren(document.createTextNode(`${prefix}${formatNumber(value)}`), coin);
+}
+
+function setMultiplierAmount(element, value, prefix = "") {
+    const coin = document.createElement("img");
+    coin.className = "coin-icon";
+    coin.src = "moneda.png";
+    coin.alt = "";
+    coin.setAttribute("aria-hidden", "true");
+
+    element.classList.add("currency-amount");
+    element.replaceChildren(document.createTextNode(`${prefix}x${formatMultiplier(value)}`), coin);
 }
 
 function saveProgress() {
@@ -355,7 +405,9 @@ function rollDice() {
         clearInterval(animation);
 
         const luck = state.up.luck * 0.08;
-        const multiplier = (1 + 0.25 * state.up.mult) * (1 + 0.1 * state.rebirths);
+        const luckyRollChance = Math.min(1, LUCKY_ROLL_CHANCE + state.up.luck * LUCKY_ROLL_CHANCE_PER_LUCK);
+        const luckyRoll = Math.random() < luckyRollChance;
+        const multiplier = getPayoutMultiplier() * (luckyRoll ? 2 : 1);
         let reward = 0;
         let receivedUpgrade = false;
         let receivedMoney = false;
@@ -371,7 +423,8 @@ function rollDice() {
             faces[key] = face;
 
             let value = DICE[key].vals[face];
-            if (value === "?") {
+            const isSymbolSurprise = value === "?";
+            if (isSymbolSurprise) {
                 value = 1 + Math.floor(Math.random() * 40);
             }
 
@@ -382,9 +435,17 @@ function rollDice() {
             const availableUpgrades = Object.keys(UPGRADES).filter(
                 (upgradeKey) => state.up[upgradeKey] < UPGRADES[upgradeKey].max
             );
-            const getsBonus = availableUpgrades.length > 0 && Math.random() < BONUS_UPGRADE_CHANCE;
+            const upgradeChance = Math.min(
+                1,
+                (isSymbolSurprise ? SYMBOL_UPGRADE_CHANCE : BONUS_UPGRADE_CHANCE)
+                    + state.up.luck * BONUS_UPGRADE_CHANCE_PER_LUCK
+            );
+            const getsBonus = availableUpgrades.length > 0 && Math.random() < upgradeChance;
             const popup = document.createElement("div");
             popup.className = getsBonus ? "pop reward-pop bonus-pop" : "pop reward-pop";
+            if (luckyRoll && !getsBonus) {
+                popup.classList.add("lucky-pop");
+            }
 
             if (getsBonus) {
                 const upgradeKey = availableUpgrades[Math.floor(Math.random() * availableUpgrades.length)];
@@ -393,7 +454,7 @@ function rollDice() {
                 receivedUpgrade = true;
             } else {
                 reward += gain;
-                setCurrencyAmount(popup, gain, "+");
+                setCurrencyAmount(popup, gain, luckyRoll ? "x2 +" : "+");
                 receivedMoney = true;
             }
 
@@ -426,7 +487,7 @@ function rollDice() {
 // ===== Tienda =====
 
 function upgradeCost(key) {
-    return Math.ceil(UPGRADES[key].base * Math.pow(UPGRADES[key].growth, state.up[key]));
+    return getStagePrice(UPGRADES[key].base * Math.pow(UPGRADES[key].growth, state.up[key]));
 }
 
 function getShopItems() {
@@ -453,7 +514,7 @@ function getShopItems() {
             icon: ["white", 0, DICE[key].row, 0],
             name: translate().d[key][0],
             description: translate().d[key][1],
-            price: DICE[key].cost,
+            price: getStagePrice(DICE[key].cost),
             owned: Boolean(state.dice[key]),
             buy: () => {
                 state.dice[key] = 1;
@@ -468,7 +529,8 @@ function getShopItems() {
             icon: [key, 0, 0, 0],
             name: translate().s[key],
             description: "",
-            price: SKINS[key].cost,
+            displayMultiplier: SKINS[key].multiplier * getStageMultiplier(),
+            price: getStagePrice(SKINS[key].cost),
             owned: Boolean(state.skins[key]),
             equipped: state.skin === key,
             buy: () => {
@@ -510,7 +572,11 @@ function renderShop() {
         text.className = "tx";
         text.innerHTML = "<b></b><small></small>";
         text.firstChild.textContent = item.name + (item.level !== undefined ? ` \u00b7 ${translate().lvl} ${item.level}` : "");
-        text.lastChild.textContent = item.description;
+        if (item.displayMultiplier !== undefined) {
+            setMultiplierAmount(text.lastChild, item.displayMultiplier);
+        } else {
+            text.lastChild.textContent = item.description;
+        }
 
         const button = document.createElement("button");
         button.className = "btn";
@@ -587,13 +653,7 @@ function refreshUI() {
     rebirthButton.append(rebirthCost, document.createTextNode(` \u00b7 x${nextMultiplier})`));
     rebirthButton.title = text.rebirthBonus;
 
-    let stageIndex = 0;
-    STAGES.forEach((threshold, index) => {
-        if (state.total >= threshold) {
-            stageIndex = index;
-        }
-    });
-
+    const stageIndex = getStageIndex();
     const nextStage = STAGES[stageIndex + 1];
     const stageElement = getElement("stage");
     stageElement.replaceChildren(document.createTextNode(`${text.stages[stageIndex]} \u00b7 `));
@@ -613,6 +673,7 @@ function refreshUI() {
         : 100;
     getElement("prog").style.width = `${progress}%`;
 
+    setMultiplierAmount(getElement("earnings-multiplier"), getPayoutMultiplier(), `${text.earningsMultiplier}: `);
     refreshShopButtons();
 }
 
@@ -631,6 +692,11 @@ function refreshShopButtons() {
             return;
         }
 
+        const description = rows[index].querySelector(".tx small");
+        if (description && item.displayMultiplier !== undefined) {
+            setMultiplierAmount(description, item.displayMultiplier);
+        }
+
         if (item.max || (item.owned && (item.key[0] !== "s" || item.equipped))) {
             return;
         }
@@ -639,6 +705,7 @@ function refreshShopButtons() {
             return;
         }
 
+        setCurrencyAmount(button, item.price);
         button.disabled = state.money < item.price;
     });
 }
